@@ -1,3 +1,8 @@
 groq
 python-dotenv
 requests
+pandas
+scikit-learn
+matplotlib
+seaborn
+joblib
