@@ -2,7 +2,7 @@ groq
 python-dotenv
 requests
 pandas
-scikit-learn
+scikit-learn==1.10.0
 matplotlib
 seaborn
 joblib
