@@ -4,7 +4,7 @@
 
 An AI travel planner that combines a **large language model** with **three real data tools** — live weather, a **machine learning model I trained** on 300,000 flight bookings, and web search — to create grounded, budget-aware trip itineraries.
 
-![App form](images/app-form.png)
+![App form](images/app-form.jpeg)
 
 ---
 
@@ -17,7 +17,7 @@ An AI travel planner that combines a **large language model** with **three real 
 - 💰 **Python-calculated budget check** — the LLM estimates each cost category, and Python does all the math
 - 🎄 **Holiday awareness** — warns when trip days fall on major public holidays
 
-![Budget check](images/budget-check.png)
+![Budget check](images/budget-check.jpeg)
 
 ---
 
@@ -41,6 +41,8 @@ flowchart LR
 2. Three tools gather real data: weather forecast, ML booking advice and web search results.
 3. The LLM returns cost estimates as **structured JSON**; **Python** adds them up and checks the budget.
 4. The LLM writes the final plan using only the data it was given, following grounding rules.
+
+![Trip plan](images/trip-plan.jpeg)
 
 ---
 
@@ -96,6 +98,7 @@ ai-travel-planner/
 ├── notebooks/
 │   ├── 01_eda.ipynb    # Exploratory data analysis
 │   └── 02_model.ipynb  # Model training and comparison
+├── images/             # README screenshots
 ├── requirements.txt
 └── .env.example
 ```
