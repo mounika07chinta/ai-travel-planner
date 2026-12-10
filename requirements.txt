@@ -6,3 +6,5 @@ scikit-learn
 matplotlib
 seaborn
 joblib
+tavily-python
+streamlit

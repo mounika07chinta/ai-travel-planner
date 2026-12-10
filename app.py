@@ -1,0 +1,57 @@
+from datetime import date, timedelta
+
+import streamlit as st
+
+from planner import plan_trip
+
+st.set_page_config(page_title="AI Travel Planner", page_icon="✈️", layout="wide")
+
+st.title("✈️ AI Travel Planner")
+st.caption("An AI agent with 3 tools: live weather · ML flight-price model · web search")
+
+# ---------- Input form ----------
+with st.form("trip_form"):
+    col1, col2 = st.columns(2)
+    with col1:
+        origin = st.text_input("Flying from", "New York")
+        destination = st.text_input("Destination", "Paris")
+        start_date = st.date_input(
+            "Start date", value=date.today() + timedelta(days=14), min_value=date.today()
+        )
+        days = st.number_input("Number of days", min_value=1, max_value=14, value=3)
+    with col2:
+        budget = st.number_input("Total budget (USD)", min_value=100, max_value=50000, value=1500, step=100)
+        interests = st.text_input("Interests", "food, art")
+        travel_class = st.selectbox("Class", ["Economy", "Business"])
+
+    submitted = st.form_submit_button("Plan my trip 🚀", type="primary")
+
+# ---------- Run the agent ----------
+if submitted:
+    if not destination.strip() or not origin.strip():
+        st.error("Please enter both where you're flying from and your destination.")
+        st.stop()
+
+    with st.spinner("Checking weather, predicting flight prices, searching the web and planning..."):
+        try:
+            weather, flight_advice, places, plan = plan_trip(
+                origin, destination, start_date, days, budget, interests, travel_class
+            )
+        except Exception as error:
+            st.error(f"Something went wrong: {error}")
+            st.stop()
+
+    st.success("Your trip plan is ready!")
+
+    tab_plan, tab_flight, tab_weather, tab_sources = st.tabs(
+        ["🗺️ Trip plan", "✈️ Flight advice", "🌤️ Weather", "🔎 Sources"]
+    )
+    with tab_plan:
+        st.markdown(plan)
+    with tab_flight:
+        st.info(flight_advice)
+    with tab_weather:
+        st.text(weather)
+    with tab_sources:
+        st.caption("Raw web search results the AI was allowed to use:")
+        st.markdown(places)
