@@ -81,4 +81,4 @@ if submitted:
         st.text(result["weather"])
     with tab_sources:
         st.caption("Raw web search results the AI was allowed to use:")
-        st.markdown(result["places"])
+        st.markdown(result["places"].replace("$", "\\$"))  # stop $ signs being read as math
