@@ -4,6 +4,7 @@ from datetime import date, datetime
 from dotenv import load_dotenv
 from groq import Groq
 
+from budget import budget_summary, estimate_costs, format_cost_table
 from flight_tool import booking_advice
 from search_tool import search_places
 from weather import get_weather_forecast
@@ -16,13 +17,26 @@ MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 
 def plan_trip(origin, destination, start_date, days, budget, interests, travel_class="Economy"):
-    """Gather real data from 3 tools, then ask the AI to plan around it."""
+    """Gather real data from the tools, check the budget in Python, then write the plan."""
+    budget = int(budget)
+    days = int(days)
     days_until_trip = (start_date - date.today()).days
 
-    # Tool 1: live weather | Tool 2: ML flight model | Tool 3: web search
+    # Tool 1: weather | Tool 2: ML flight model | Tool 3: web search
     weather = get_weather_forecast(destination)
     flight_advice = booking_advice(days_until_trip, travel_class)
     places = search_places(destination, interests)
+
+    # Budget: the AI estimates, Python calculates
+    costs = estimate_costs(client, MODEL, origin, destination, days, travel_class, places)
+    total_low, total_high, status = budget_summary(costs, budget)
+    cost_table = format_cost_table(costs, total_low, total_high)
+
+    budget_notes = {
+        "within": f"The estimated total (${total_low:,} to ${total_high:,}) fits within the ${budget:,} budget.",
+        "tight": f"The high estimate (${total_high:,}) is above the ${budget:,} budget, so the trip might go over budget.",
+        "over": f"Even the low estimate (${total_low:,}) is above the ${budget:,} budget, so the trip is over budget.",
+    }
 
     prompt = f"""
     Create a {days}-day travel itinerary for {destination}, starting on {start_date}.
@@ -38,6 +52,11 @@ def plan_trip(origin, destination, start_date, days, budget, interests, travel_c
     Web search results about {destination} (from Tavily):
     {places}
 
+    Cost breakdown (calculated by Python; copy it EXACTLY):
+    {cost_table}
+
+    Budget check: {budget_notes[status]}
+
     Rules:
     - Start with a short "Flight booking advice" section based on the model output above.
       Copy the model's numbers exactly as given. Do not reinterpret or recalculate them.
@@ -50,14 +69,20 @@ def plan_trip(origin, destination, start_date, days, budget, interests, travel_c
       The forecast only covers the next 5 days. If the trip starts later, say the forecast
       shows current conditions and the traveler should check again closer to the date.
     - Put indoor activities on rainy days and outdoor sights on dry days.
-    - Give price ranges, not exact made-up prices. The HIGH end of the total cost must stay
-      within {budget} USD. If that is impossible, say so clearly and suggest what to cut.
+    - If any trip day is a major public holiday (for example Christmas Day or New Year's Day),
+      warn that many museums, shops and restaurants may be closed or have shorter hours.
+    - In the cost section, copy the cost table exactly. Do NOT change, recalculate or re-add
+      any numbers. Then explain the budget check in your own words. If the trip might go
+      over budget, list 3 specific ways to save money (for example a cheaper hotel area,
+      fewer paid attractions, or flexible flight dates).
+    - Never state opening hours, closing times, or whether a place is open on a certain day
+      unless the web search results say so. Instead, tell the traveler to check before visiting.
 
     Include:
     - Flight booking advice
     - A day-by-day plan (morning, afternoon, evening)
     - Recommended local food to try
-    - Estimated cost breakdown (flights from {origin}, stay, food, transport, activities)
+    - Estimated cost breakdown (the table above)
     - What to pack based on the weather
     - 3 practical travel tips
     """
@@ -65,7 +90,7 @@ def plan_trip(origin, destination, start_date, days, budget, interests, travel_c
     response = client.chat.completions.create(
         model=MODEL,
         messages=[
-            {"role": "system", "content": "You are an expert travel planner. Be specific, practical and budget-aware. Only state facts supported by the data you are given; never invent places or exact prices."},
+            {"role": "system", "content": "You are an expert travel planner. Be specific, practical and budget-aware. Only state facts supported by the data you are given; never invent places or prices."},
             {"role": "user", "content": prompt},
         ],
         temperature=0.5,
@@ -74,7 +99,17 @@ def plan_trip(origin, destination, start_date, days, budget, interests, travel_c
     plan = response.choices[0].message.content
     if response.choices[0].finish_reason == "length":
         plan += "\n\n(Note: the plan was cut short because it reached the length limit.)"
-    return weather, flight_advice, places, plan
+
+    return {
+        "weather": weather,
+        "flight_advice": flight_advice,
+        "places": places,
+        "costs": costs,
+        "total_low": total_low,
+        "total_high": total_high,
+        "status": status,
+        "plan": plan,
+    }
 
 
 def ask_date():
@@ -99,14 +134,9 @@ if __name__ == "__main__":
     if travel_class not in ("Economy", "Business"):
         travel_class = "Economy"
 
-    print("\n⏳ Checking weather, predicting flight prices, searching the web and planning your trip...\n")
-    weather, flight_advice, places, plan = plan_trip(
-        origin, destination, start_date, days, budget, interests, travel_class
-    )
+    print("\n⏳ Working on your trip...\n")
+    result = plan_trip(origin, destination, start_date, days, budget, interests, travel_class)
 
-    print("🌤️  Weather forecast:")
-    print(weather)
-    print("\n✈️  " + flight_advice)
-    print("\n🔎 Web search: found real places from 3 searches (sources linked in the plan).")
+    print(f"💰 Estimated total: ${result['total_low']:,} to ${result['total_high']:,} ({result['status']})")
     print("\n" + "=" * 60 + "\n")
-    print(plan)
+    print(result["plan"])

@@ -25,7 +25,8 @@ def search_places(destination, interests):
 
         lines = [f"## {query}"]
         for result in response.get("results", []):
-            snippet = result.get("content", "")[:300]  # keep it short
+            # Remove '#' symbols and extra line breaks, then keep it short
+            snippet = " ".join(result.get("content", "").replace("#", " ").split())[:300]
             lines.append(f"- {result['title']} ({result['url']}): {snippet}")
         sections.append("\n".join(lines))
 
